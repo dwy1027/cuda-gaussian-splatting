@@ -28,6 +28,7 @@ def main() -> None:
     p.add_argument("--height", type=int, default=48)
     p.add_argument("--device", default="cpu")
     p.add_argument("--lpips", action="store_true")
+    p.add_argument("--max-side", type=int, default=0)
     args = p.parse_args()
 
     if args.source == "procedural":
@@ -39,7 +40,14 @@ def main() -> None:
         bg = 1.0
     else:
         all_cams, _, _ = load_colmap_scene(args.data)
-        cams = [resize_camera(c, args.width, args.height) for i, c in enumerate(all_cams) if i % 8 == 0]
+        held = [c for i, c in enumerate(all_cams) if i % 8 == 0]
+        if args.max_side > 0:
+            cams = []
+            for c in held:
+                scale = args.max_side / max(c.width, c.height)
+                cams.append(resize_camera(c, max(1, int(round(c.width * scale))), max(1, int(round(c.height * scale)))))
+        else:
+            cams = [resize_camera(c, args.width, args.height) for c in held]
         bg = 0.0
 
     model = load_model_from_ply(args.ply, device=args.device)

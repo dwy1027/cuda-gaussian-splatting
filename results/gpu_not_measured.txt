@@ -1,7 +1,14 @@
-GPU / RTX 4090 training, CUDA execution, and device FPS: not measured.
+GPU / RTX 4090 measurements: not measured.
 
 This environment has no NVIDIA GPU. CUDA kernels were compiled for sm_89
 (see results/cuda_compile.txt) but not launched.
+
+Not measured:
+- CUDA vs CPU forward/backward parity
+- NeRF-synthetic Lego 800x800 PSNR/SSIM/LPIPS, train time, Gaussian count
+- optional Mip-NeRF 360 bonsai training
+- 1080p render FPS
+- GPU turntable video
 
 Owner command:
   bash scripts/run_gpu.sh

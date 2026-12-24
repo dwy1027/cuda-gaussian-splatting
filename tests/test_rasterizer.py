@@ -1,8 +1,10 @@
 import numpy as np
+import pytest
 import torch
 
 from gaussian_splatting.camera import Camera, look_at_opencv
 from gaussian_splatting.rasterizer_cpu import (
+    CpuRasterizeFullFn,
     cov2d_grad_from_conic,
     rasterize_backward_numpy,
     rasterize_forward_numpy,
@@ -94,25 +96,36 @@ def test_end_to_end_torch_gradcheck_tiny():
     assert abs(float(fd) - float(means.grad[0, 0])) < 2e-3
 
 
-def test_cuda_cpu_parity_if_gpu():
-    if not torch.cuda.is_available():
-        return
-    try:
-        from gaussian_splatting.rasterizer_cuda import render_cuda
-        from gaussian_splatting import _C  # noqa: F401
-    except Exception:
-        return
-    R, t = look_at_opencv(np.array([0.0, 0.0, -3.0]), np.zeros(3), up=np.array([0.0, 1.0, 0.0]))
-    cam_cpu = Camera(width=16, height=16, fx=16.0, fy=16.0, cx=8.0, cy=8.0, R=R, t=t).to_torch("cpu")
-    cam_gpu = Camera(width=16, height=16, fx=16.0, fy=16.0, cx=8.0, cy=8.0, R=R, t=t).to_torch("cuda")
-    means = torch.tensor([[0.0, 0.0, 0.0], [0.2, 0.1, 0.0]])
-    scales = torch.tensor([[0.2, 0.15, 0.12], [0.12, 0.18, 0.1]])
-    quats = torch.tensor([[1.0, 0.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0]])
-    opac = torch.tensor([0.7, 0.6])
-    sh = torch.zeros(2, 16, 3)
-    sh[:, 0, :] = rgb_to_sh0(torch.tensor([[0.9, 0.1, 0.1], [0.1, 0.2, 0.9]]))
-    img_cpu, _ = render_cpu(means, scales, quats, opac, sh, cam_cpu, 0)
-    img_gpu, _ = render_cuda(
-        means.cuda(), scales.cuda(), quats.cuda(), opac.cuda(), sh.cuda(), cam_gpu, 0
+def test_cpu_rasterizer_gradcheck_float64():
+    """torch.autograd.gradcheck of the CPU tile rasterizer in float64."""
+    dtype = torch.float64
+    means2d = torch.tensor([[3.2, 4.1], [5.0, 3.7]], dtype=dtype, requires_grad=True)
+    cov2d = torch.tensor([[1.6, 0.15, 1.4], [1.3, -0.12, 1.7]], dtype=dtype, requires_grad=True)
+    opacity = torch.tensor([0.62, 0.55], dtype=dtype, requires_grad=True)
+    rgb = torch.tensor([[0.8, 0.2, 0.15], [0.1, 0.7, 0.35]], dtype=dtype, requires_grad=True)
+    depths = torch.tensor([1.0, 2.0], dtype=dtype)
+    radii = torch.tensor([6.0, 6.0], dtype=dtype)
+    visible = torch.tensor([True, True])
+    bg = torch.zeros(3, dtype=dtype)
+    width = height = 8
+
+    def fn(m, c, o, col):
+        return CpuRasterizeFullFn.apply(
+            m, c, o, col, depths, radii, visible, width, height, bg
+        )
+
+    assert torch.autograd.gradcheck(
+        fn, (means2d, cov2d, opacity, rgb), eps=1e-6, atol=1e-4, rtol=1e-3
     )
-    assert torch.allclose(img_cpu, img_gpu.cpu(), atol=2e-3, rtol=2e-3)
+
+
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA device not available")
+def test_cuda_extension_loads_when_gpu_present():
+    try:
+        from gaussian_splatting.rasterizer_cuda import _load_ext
+
+        ext = _load_ext()
+    except Exception as exc:
+        pytest.fail(f"CUDA is available but the rasterizer extension failed to load: {exc}")
+    assert hasattr(ext, "rasterize_forward")
+    assert hasattr(ext, "rasterize_backward")

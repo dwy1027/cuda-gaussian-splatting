@@ -94,12 +94,20 @@ def bin_gaussians_to_tiles(
     return sorted_tiles
 
 
+def _float_dtype(*arrays: np.ndarray) -> np.dtype:
+    for arr in arrays:
+        if np.asarray(arr).dtype == np.float64:
+            return np.dtype(np.float64)
+    return np.dtype(np.float32)
+
+
 def _invert_cov2d_np(cov2d: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    dtype = cov2d.dtype if cov2d.dtype in (np.float32, np.float64) else np.float32
     xx, xy, yy = cov2d[:, 0], cov2d[:, 1], cov2d[:, 2]
     det = xx * yy - xy * xy
     det_safe = np.maximum(det, 1e-12)
     conic = np.stack((yy / det_safe, -xy / det_safe, xx / det_safe), axis=-1)
-    return conic.astype(np.float32), det.astype(np.float32)
+    return conic.astype(dtype), det.astype(dtype)
 
 
 def _eval_alpha(
@@ -142,14 +150,15 @@ def rasterize_forward_numpy(
         image: (H, W, 3) float32
         state: intermediates for backward
     """
-    means2d = np.asarray(means2d, dtype=np.float32)
-    cov2d = np.asarray(cov2d, dtype=np.float32)
-    opacity = np.asarray(opacity, dtype=np.float32).reshape(-1)
-    rgb = np.clip(np.asarray(rgb, dtype=np.float32), 0.0, None)
-    depths = np.asarray(depths, dtype=np.float32).reshape(-1)
-    radii = np.asarray(radii, dtype=np.float32).reshape(-1)
+    dtype = _float_dtype(means2d, cov2d, opacity, rgb, depths, radii, bg)
+    means2d = np.asarray(means2d, dtype=dtype)
+    cov2d = np.asarray(cov2d, dtype=dtype)
+    opacity = np.asarray(opacity, dtype=dtype).reshape(-1)
+    rgb = np.clip(np.asarray(rgb, dtype=dtype), 0.0, None)
+    depths = np.asarray(depths, dtype=dtype).reshape(-1)
+    radii = np.asarray(radii, dtype=dtype).reshape(-1)
     visible = np.asarray(visible, dtype=bool).reshape(-1)
-    bg = np.asarray(bg, dtype=np.float32).reshape(3)
+    bg = np.asarray(bg, dtype=dtype).reshape(3)
 
     conic, _ = _invert_cov2d_np(cov2d)
     tiles = bin_gaussians_to_tiles(
@@ -157,9 +166,9 @@ def rasterize_forward_numpy(
     )
     tiles_x, tiles_y = tile_bounds(width, height, tile_size)
 
-    image = np.empty((height, width, 3), dtype=np.float32)
+    image = np.empty((height, width, 3), dtype=dtype)
     image[...] = bg
-    final_T = np.ones((height, width), dtype=np.float32)
+    final_T = np.ones((height, width), dtype=dtype)
     n_contrib = np.zeros((height, width), dtype=np.int32)
 
     for ty in range(tiles_y):
@@ -174,7 +183,7 @@ def rasterize_forward_numpy(
             for py in range(y0, y1):
                 for px in range(x0, x1):
                     T = 1.0
-                    color = np.zeros(3, dtype=np.float32)
+                    color = np.zeros(3, dtype=image.dtype)
                     contrib = 0
                     for gid in ids:
                         contrib += 1
@@ -215,13 +224,14 @@ def rasterize_backward_numpy(
     state: RasterState,
 ) -> dict[str, np.ndarray]:
     """Analytic gradients of the tile rasterizer w.r.t. 2D Gaussian parameters."""
-    dL_dimage = np.asarray(dL_dimage, dtype=np.float32)
+    dtype = state.means2d.dtype
+    dL_dimage = np.asarray(dL_dimage, dtype=dtype)
     height, width = state.height, state.width
     n = state.means2d.shape[0]
-    dL_dmean2d = np.zeros((n, 2), dtype=np.float32)
-    dL_dconic = np.zeros((n, 3), dtype=np.float32)
-    dL_dopacity = np.zeros((n,), dtype=np.float32)
-    dL_drgb = np.zeros((n, 3), dtype=np.float32)
+    dL_dmean2d = np.zeros((n, 2), dtype=dtype)
+    dL_dconic = np.zeros((n, 3), dtype=dtype)
+    dL_dopacity = np.zeros((n,), dtype=dtype)
+    dL_drgb = np.zeros((n, 3), dtype=dtype)
 
     tiles = state.tile_lists
     tile_size = TILE_SIZE
@@ -317,7 +327,7 @@ def cov2d_grad_from_conic(
     dxx = dA * da_dxx + dB * db_dxx + dC * dc_dxx
     dxy = dA * da_dxy + dB * db_dxy + dC * dc_dxy
     dyy = dA * da_dyy + dB * db_dyy + dC * dc_dyy
-    out = np.stack((dxx, dxy, dyy), axis=-1).astype(np.float32)
+    out = np.stack((dxx, dxy, dyy), axis=-1).astype(cov2d.dtype)
     out[det <= 1e-12] = 0.0
     return out
 

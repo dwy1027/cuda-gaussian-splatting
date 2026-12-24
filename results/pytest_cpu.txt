@@ -1,2 +1,2 @@
-...............                                                          [100%]
-15 passed in 1.61s
+ssssssssss...............s                                               [100%]
+15 passed, 11 skipped in 2.26s

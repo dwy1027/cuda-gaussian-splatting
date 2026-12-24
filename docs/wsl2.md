@@ -19,6 +19,7 @@ source .venv/bin/activate
 pip install -U pip
 pip install torch --index-url https://download.pytorch.org/whl/cu132
 pip install -r requirements.txt
+pip install -r requirements-optional.txt
 pip install pytest
 ```
 
@@ -37,12 +38,17 @@ FORCE_CUDA=1 python setup.py build_ext --inplace
 
 ```bash
 PYTHONPATH=. pytest -q tests
+PYTHONPATH=. pytest -s tests/test_cuda_rasterizer.py
 ```
 
-## 5. Download data (optional)
+When a GPU is present, a missing extension fails the CUDA tests. Those tests skip only when no CUDA device is available.
+
+## 5. Download data
 
 ```bash
 bash scripts/download_nerf_synthetic.sh
+# optional, about 3.6 GB:
+bash scripts/download_mipnerf360.sh
 ```
 
 COLMAP scenes are not bundled. Place a reconstruction at `data/<scene>/` with `images/` and `sparse/0/`.
@@ -54,7 +60,7 @@ make gpu-all
 # or: bash scripts/run_gpu.sh
 ```
 
-This builds the extension, runs tests, and trains either the full-resolution Lego scene (if downloaded) or a procedural fallback. Logs and metrics are written under `results/gpu/`.
+This builds the extension, runs tests, trains Lego at 800x800, measures 1080p FPS, and writes a turntable mp4. Optional bonsai training runs if `data/mipnerf360/bonsai` is present, or if you set `DOWNLOAD_MIPNERF360=1`. Logs and metrics are written under `results/gpu/`.
 
 ## 7. Full-resolution training and FPS
 
@@ -63,7 +69,13 @@ python scripts/train.py --source nerf --data data/nerf_synthetic/lego \
   --width 800 --height 800 --iterations 30000 --device cuda --out results/gpu/lego
 
 python scripts/eval.py --ply results/gpu/lego/gaussians.ply --source nerf \
-  --data data/nerf_synthetic/lego --width 800 --height 800 --device cuda
+  --data data/nerf_synthetic/lego --width 800 --height 800 --device cuda --lpips
+
+python scripts/bench_fps.py --ply results/gpu/lego/gaussians.ply \
+  --width 1920 --height 1080 --device cuda --nerf-data data/nerf_synthetic/lego
+
+python scripts/render.py --ply results/gpu/lego/gaussians.ply \
+  --out results/gpu/lego_turntable --width 800 --height 800 --frames 60 --video --device cuda
 ```
 
 ## 8. Viewer

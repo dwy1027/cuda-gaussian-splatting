@@ -27,6 +27,7 @@ def main() -> None:
     p.add_argument("--n-train", type=int, default=12)
     p.add_argument("--n-test", type=int, default=4)
     p.add_argument("--opacity-reset-interval", type=int, default=0)
+    p.add_argument("--max-side", type=int, default=0, help="For COLMAP scenes, resize so the long side equals this value.")
     args = p.parse_args()
 
     if args.source == "procedural":
@@ -38,8 +39,9 @@ def main() -> None:
     elif args.source == "nerf":
         train_cams = load_nerf_synthetic(args.data, "train", white_background=True)
         test_cams = load_nerf_synthetic(args.data, "test", white_background=True)
-        train_cams = [resize_camera(c, args.width, args.height) for c in train_cams]
-        test_cams = [resize_camera(c, args.width, args.height) for c in test_cams]
+        if args.width > 0 and args.height > 0:
+            train_cams = [resize_camera(c, args.width, args.height) for c in train_cams]
+            test_cams = [resize_camera(c, args.width, args.height) for c in test_cams]
         xyz, rgb = random_points_in_nerf_bbox(2000)
         extent = 1.3
         white = True
@@ -48,8 +50,17 @@ def main() -> None:
         # Hold out every 8th view.
         train_cams = [c for i, c in enumerate(cams) if i % 8 != 0]
         test_cams = [c for i, c in enumerate(cams) if i % 8 == 0]
-        train_cams = [resize_camera(c, args.width, args.height) for c in train_cams]
-        test_cams = [resize_camera(c, args.width, args.height) for c in test_cams]
+        if args.max_side > 0:
+            def _fit(cam):
+                scale = args.max_side / max(cam.width, cam.height)
+                w = max(1, int(round(cam.width * scale)))
+                h = max(1, int(round(cam.height * scale)))
+                return resize_camera(cam, w, h)
+            train_cams = [_fit(c) for c in train_cams]
+            test_cams = [_fit(c) for c in test_cams]
+        elif args.width > 0 and args.height > 0:
+            train_cams = [resize_camera(c, args.width, args.height) for c in train_cams]
+            test_cams = [resize_camera(c, args.width, args.height) for c in test_cams]
         extent = float(((xyz.max(0) - xyz.min(0)) ** 2).sum() ** 0.5) * 0.5
         white = args.white_background
 
