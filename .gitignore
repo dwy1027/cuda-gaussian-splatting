@@ -1,0 +1,62 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg-info/
+.eggs/
+dist/
+build/
+.venv/
+venv/
+.env
+
+# Native / CUDA build
+build/
+*.o
+*.obj
+*.a
+*.lib
+*.dll
+*.dylib
+*.ptx
+*.cubin
+*.fatbin
+.ninja_log
+.ninja_deps
+compile_commands.json
+
+# Editors / OS
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+
+# Data and caches (download with scripts/)
+data/
+datasets/
+*.zip
+*.tar
+*.tar.gz
+*.tgz
+
+# Training artifacts that are large
+outputs/
+checkpoints/
+*.ply
+!results/**/*.ply
+!results/.gitkeep
+
+# Notebooks
+.ipynb_checkpoints/
+
+# Test / coverage
+.pytest_cache/
+.coverage
+htmlcov/
+.mypy_cache/
+
+# Viewer temp
+*.mp4
+!results/**/*.mp4

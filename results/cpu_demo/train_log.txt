@@ -1,0 +1,44 @@
+command: /workspace/.venv/bin/python scripts/train.py --source procedural --width 48 --height 48 --iterations 800 --device cpu --out results/cpu_demo
+{
+  "config": {
+    "iterations": 800,
+    "sh_degree": 3,
+    "sh_degree_interval": 100,
+    "densify_from": 80,
+    "densify_until": 280,
+    "densify_interval": 40,
+    "opacity_reset_interval": 0,
+    "lambda_dssim": 0.2,
+    "scene_extent": 1.5,
+    "means_lr_init": 0.0016,
+    "means_lr_final": 1.6e-05,
+    "log_interval": 20,
+    "seed": 0,
+    "white_background": false,
+    "device": "cpu"
+  },
+  "train_time_sec": 284.4790008079999,
+  "eval_time_sec": 2.8682106100000055,
+  "eval_fps": 5.578390911816608,
+  "train_metrics": {
+    "psnr": 35.24628575642904,
+    "ssim": 0.984497606754303,
+    "n_views": 12,
+    "n_gaussians": 182,
+    "device": "cpu"
+  },
+  "test_metrics": {
+    "psnr": 31.489113330841064,
+    "ssim": 0.9715914726257324,
+    "n_views": 4,
+    "n_gaussians": 182,
+    "device": "cpu"
+  },
+  "n_gaussians": 182,
+  "resolution": [
+    48,
+    48
+  ],
+  "n_train": 12,
+  "n_test": 4
+}

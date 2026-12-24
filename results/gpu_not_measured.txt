@@ -1,0 +1,9 @@
+GPU / RTX 4090 training, CUDA execution, and device FPS: not measured.
+
+This environment has no NVIDIA GPU. CUDA kernels were compiled for sm_89
+(see results/cuda_compile.txt) but not launched.
+
+Owner command:
+  bash scripts/run_gpu.sh
+
+See docs/wsl2.md.

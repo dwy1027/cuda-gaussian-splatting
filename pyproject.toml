@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=68", "wheel", "torch"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cuda-gaussian-splatting"
+version = "0.1.0"
+description = "3D Gaussian Splatting from scratch with a CUDA rasterizer and CPU reference"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Wenyu Dong" }]
+
+[tool.setuptools.packages.find]
+include = ["gaussian_splatting*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
