@@ -1,0 +1,47 @@
+name: ci
+
+on:
+  push:
+    branches: [main, "cursor/**"]
+  pull_request:
+    branches: [main]
+
+jobs:
+  cpu:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install CPU dependencies
+        run: |
+          python -m pip install -U pip
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -r requirements.txt
+          pip install pytest
+      - name: Unit tests
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: python -m pytest -q tests
+      - name: Short CPU train smoke
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: python scripts/train.py --source procedural --width 16 --height 16 --iterations 8 --n-train 4 --n-test 2 --device cpu --out /tmp/cpu_smoke
+
+  cuda-compile:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install CUDA toolkit and PyTorch headers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y nvidia-cuda-toolkit python3-dev
+          python -m pip install -U pip
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -r requirements.txt
+      - name: Compile CUDA rasterizer
+        run: bash scripts/compile_cuda.sh
